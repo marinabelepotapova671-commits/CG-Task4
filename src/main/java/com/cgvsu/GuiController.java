@@ -1,118 +1,280 @@
 package com.cgvsu;
 
-import com.cgvsu.render_engine.RenderEngine;
-import javafx.fxml.FXML;
-import javafx.animation.Animation;
-import javafx.animation.KeyFrame;
-import javafx.animation.Timeline;
-import javafx.event.ActionEvent;
-import javafx.scene.canvas.Canvas;
-import javafx.scene.layout.AnchorPane;
-import javafx.stage.Stage;
-import javafx.stage.FileChooser;
-import javafx.util.Duration;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.io.IOException;
-import java.io.File;
-import javax.vecmath.Vector3f;
-
 import com.cgvsu.model.Model;
 import com.cgvsu.objreader.ObjReader;
 import com.cgvsu.render_engine.Camera;
+import com.cgvsu.render_engine.CameraFramer;
+import com.cgvsu.render_engine.CameraManager;
+import com.cgvsu.render_engine.GraphicConveyor;
+import com.cgvsu.render_engine.RenderEngine;
+import com.cgvsu.render_engine.SceneObject;
+import com.cgvsu.render_engine.TextureLoader;
+import com.cgvsu.render_engine.mesh.MeshPreparer;
+import com.cgvsu.render_engine.mesh.PreparedMesh;
+import com.cgvsu.render_engine.raster.RenderOptions;
+import com.cgvsu.render_engine.raster.Texture;
+import javafx.application.Platform;
+import javafx.event.ActionEvent;
+import javafx.fxml.FXML;
+import javafx.scene.canvas.Canvas;
+import javafx.scene.control.Alert;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.CheckMenuItem;
+import javafx.scene.control.ColorPicker;
+import javafx.scene.control.Dialog;
+import javafx.scene.control.Menu;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.RadioMenuItem;
+import javafx.scene.control.ToggleGroup;
+import javafx.scene.layout.AnchorPane;
+import javafx.scene.paint.Color;
+import javafx.stage.FileChooser;
+import javax.vecmath.Vector3f;
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
 
 public class GuiController {
+    @FXML private AnchorPane anchorPane;
+    @FXML private Canvas canvas;
+    @FXML private CheckMenuItem wireframeItem;
+    @FXML private CheckMenuItem textureItem;
+    @FXML private CheckMenuItem lightingItem;
+    @FXML private Menu activeCameraMenu;
+    @FXML private MenuItem deleteCameraItem;
 
-    final private float TRANSLATION = 0.5F;
-
-    @FXML
-    AnchorPane anchorPane;
-
-    @FXML
-    private Canvas canvas;
-
-    private Model mesh = null;
-
-    private Camera camera = new Camera(
-            new Vector3f(0, 00, 100),
-            new Vector3f(0, 0, 0),
-            1.0F, 1, 0.01F, 100);
-
-    private Timeline timeline;
+    private final RenderEngine renderEngine = new RenderEngine();
+    private final MeshPreparer meshPreparer = new MeshPreparer();
+    private final TextureLoader textureLoader = new TextureLoader();
+    private final CameraFramer cameraFramer = new CameraFramer();
+    private final CameraManager cameras = new CameraManager(new Camera(
+            new Vector3f(0, 0, 6), new Vector3f(0, 0, 0), 1.0F, 1, 0.05F, 1000));
+    private Model mesh;
+    private PreparedMesh preparedMesh;
+    private Texture texture;
+    private Color modelColor = Color.web("#7399bd");
+    private boolean renderPending;
 
     @FXML
     private void initialize() {
-        anchorPane.prefWidthProperty().addListener((ov, oldValue, newValue) -> canvas.setWidth(newValue.doubleValue()));
-        anchorPane.prefHeightProperty().addListener((ov, oldValue, newValue) -> canvas.setHeight(newValue.doubleValue()));
+        anchorPane.widthProperty().addListener((observable, oldValue, newValue) -> resizeCanvas());
+        anchorPane.heightProperty().addListener((observable, oldValue, newValue) -> resizeCanvas());
+        textureItem.setDisable(true);
+        refreshCameraMenu();
+        requestRender();
+    }
 
-        timeline = new Timeline();
-        timeline.setCycleCount(Animation.INDEFINITE);
+    private void resizeCanvas() {
+        canvas.setWidth(Math.max(0, anchorPane.getWidth()));
+        canvas.setHeight(Math.max(0, anchorPane.getHeight() - 30));
+        requestRender();
+    }
 
-        KeyFrame frame = new KeyFrame(Duration.millis(15), event -> {
-            double width = canvas.getWidth();
-            double height = canvas.getHeight();
+    public void requestRender() {
+        if (!renderPending) {
+            renderPending = true;
+            Platform.runLater(() -> {
+                renderPending = false;
+                render();
+            });
+        }
+    }
 
-            canvas.getGraphicsContext2D().clearRect(0, 0, width, height);
-            camera.setAspectRatio((float) (width / height));
+    private void render() {
+        int width = (int) canvas.getWidth();
+        int height = (int) canvas.getHeight();
+        if (width < 1 || height < 1) {
+            return;
+        }
+        if (preparedMesh == null) {
+            canvas.getGraphicsContext2D().setFill(Color.web("#f4f4f4"));
+            canvas.getGraphicsContext2D().fillRect(0, 0, width, height);
+            return;
+        }
 
-            if (mesh != null) {
-                RenderEngine.render(canvas.getGraphicsContext2D(), camera, mesh, (int) width, (int) height);
-            }
-        });
+        RenderOptions options = new RenderOptions(wireframeItem.isSelected(), textureItem.isSelected(),
+                lightingItem.isSelected(), toArgb(modelColor));
+        SceneObject object = new SceneObject(preparedMesh, GraphicConveyor.rotateScaleTranslate(), options, texture);
+        renderEngine.renderScene(canvas.getGraphicsContext2D(), cameras.active(), List.of(object), width, height);
+    }
 
-        timeline.getKeyFrames().add(frame);
-        timeline.play();
+    private int toArgb(Color color) {
+        return 0xff000000 | ((int) Math.round(color.getRed() * 255) << 16)
+                | ((int) Math.round(color.getGreen() * 255) << 8) | (int) Math.round(color.getBlue() * 255);
     }
 
     @FXML
     private void onOpenModelMenuItemClick() {
-        FileChooser fileChooser = new FileChooser();
-        fileChooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Model (*.obj)", "*.obj"));
-        fileChooser.setTitle("Load Model");
-
-        File file = fileChooser.showOpenDialog((Stage) canvas.getScene().getWindow());
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle("Load Model");
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Model (*.obj)", "*.obj", "*.OBJ"));
+        File file = chooser.showOpenDialog(canvas.getScene().getWindow());
         if (file == null) {
             return;
         }
 
-        Path fileName = Path.of(file.getAbsolutePath());
-
         try {
-            String fileContent = Files.readString(fileName);
-            mesh = ObjReader.read(fileContent);
-            // todo: обработка ошибок
-        } catch (IOException exception) {
-
+            loadModel(file.toPath());
+        } catch (IOException | RuntimeException e) {
+            showError("Cannot load model", e.getMessage());
         }
     }
 
-    @FXML
-    public void handleCameraForward(ActionEvent actionEvent) {
-        camera.movePosition(new Vector3f(0, 0, -TRANSLATION));
+    void loadModel(Path path) throws IOException {
+        Model loaded = ObjReader.read(Files.readString(path));
+        PreparedMesh prepared = meshPreparer.prepare(loaded);
+        if (prepared.model().polygons.isEmpty()) {
+            throw new IllegalArgumentException("The model has no polygons");
+        }
+        float aspect = (float) (Math.max(1, canvas.getWidth()) / Math.max(1, canvas.getHeight()));
+        Camera framed = cameraFramer.frame(loaded, aspect);
+        mesh = loaded;
+        preparedMesh = prepared;
+        cameras.replaceActive(framed);
+        if (!preparedMesh.hasTextureCoordinates()) {
+            textureItem.setSelected(false);
+        }
+        textureItem.setDisable(texture == null || !preparedMesh.hasTextureCoordinates());
+        requestRender();
     }
 
     @FXML
-    public void handleCameraBackward(ActionEvent actionEvent) {
-        camera.movePosition(new Vector3f(0, 0, TRANSLATION));
+    private void onLoadTexture() {
+        if (preparedMesh == null || !preparedMesh.hasTextureCoordinates()) {
+            showError("Cannot apply texture", "Load a model with UV coordinates first.");
+            return;
+        }
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle("Load Texture");
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter(
+                "Images", "*.png", "*.jpg", "*.jpeg", "*.bmp", "*.gif", "*.PNG", "*.JPG", "*.JPEG"));
+        File file = chooser.showOpenDialog(canvas.getScene().getWindow());
+        if (file == null) {
+            return;
+        }
+        try {
+            loadTexture(file.toPath());
+        } catch (IOException | RuntimeException e) {
+            showError("Cannot load texture", e.getMessage());
+        }
+    }
+
+    void loadTexture(Path path) throws IOException {
+        if (preparedMesh == null || !preparedMesh.hasTextureCoordinates()) {
+            throw new IllegalStateException("Load a model with UV coordinates first.");
+        }
+        texture = textureLoader.load(path);
+        textureItem.setDisable(false);
+        textureItem.setSelected(true);
+        requestRender();
     }
 
     @FXML
-    public void handleCameraLeft(ActionEvent actionEvent) {
-        camera.movePosition(new Vector3f(TRANSLATION, 0, 0));
+    private void onRemoveTexture() {
+        texture = null;
+        textureItem.setSelected(false);
+        textureItem.setDisable(true);
+        requestRender();
     }
 
     @FXML
-    public void handleCameraRight(ActionEvent actionEvent) {
-        camera.movePosition(new Vector3f(-TRANSLATION, 0, 0));
+    private void onChooseColor() {
+        Dialog<Color> dialog = new Dialog<>();
+        dialog.setTitle("Model Color");
+        dialog.initOwner(canvas.getScene().getWindow());
+        ColorPicker picker = new ColorPicker(modelColor);
+        dialog.getDialogPane().setContent(picker);
+        dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
+        dialog.setResultConverter(button -> button == ButtonType.OK ? picker.getValue() : null);
+        dialog.showAndWait().ifPresent(color -> {
+            modelColor = color;
+            requestRender();
+        });
     }
 
     @FXML
-    public void handleCameraUp(ActionEvent actionEvent) {
-        camera.movePosition(new Vector3f(0, TRANSLATION, 0));
+    private void onRenderOptionsChanged() {
+        requestRender();
     }
 
     @FXML
-    public void handleCameraDown(ActionEvent actionEvent) {
-        camera.movePosition(new Vector3f(0, -TRANSLATION, 0));
+    private void onAddCamera() {
+        cameras.addCamera();
+        refreshCameraMenu();
+        requestRender();
+    }
+
+    @FXML
+    private void onDeleteCamera() {
+        cameras.deleteActive();
+        refreshCameraMenu();
+        requestRender();
+    }
+
+    @FXML
+    private void onFrameModel() {
+        if (mesh != null) {
+            float aspect = (float) (Math.max(1, canvas.getWidth()) / Math.max(1, canvas.getHeight()));
+            cameras.replaceActive(cameraFramer.frame(mesh, aspect));
+            requestRender();
+        }
+    }
+
+    private void refreshCameraMenu() {
+        activeCameraMenu.getItems().clear();
+        ToggleGroup group = new ToggleGroup();
+        List<CameraManager.Entry> entries = cameras.entries();
+        for (int i = 0; i < entries.size(); i++) {
+            int index = i;
+            RadioMenuItem item = new RadioMenuItem(entries.get(i).name());
+            item.setToggleGroup(group);
+            item.setSelected(index == cameras.activeIndex());
+            item.setOnAction(event -> {
+                cameras.select(index);
+                item.setSelected(true);
+                requestRender();
+            });
+            activeCameraMenu.getItems().add(item);
+        }
+        deleteCameraItem.setDisable(entries.size() <= 1);
+        activeCameraMenu.setText("Active: " + entries.get(cameras.activeIndex()).name());
+        group.selectedToggleProperty().addListener((observable, previous, current) -> {
+            if (current instanceof RadioMenuItem item) {
+                activeCameraMenu.setText("Active: " + item.getText());
+            }
+        });
+    }
+
+    private void moveCamera(float x, float y, float z) {
+        Camera camera = cameras.active();
+        Vector3f position = camera.getPosition();
+        Vector3f target = camera.getTarget();
+        double dx = (double) position.x - target.x, dy = (double) position.y - target.y;
+        double dz = (double) position.z - target.z;
+        float step = (float) (Math.sqrt(dx * dx + dy * dy + dz * dz) * 0.1);
+        Vector3f translation = new Vector3f(x * step, y * step, z * step);
+        if (position.x + translation.x == target.x && position.z + translation.z == target.z) {
+            return;
+        }
+        camera.movePosition(translation);
+        requestRender();
+    }
+
+    @FXML public void handleCameraForward(ActionEvent event) { moveCamera(0, 0, -1); }
+    @FXML public void handleCameraBackward(ActionEvent event) { moveCamera(0, 0, 1); }
+    @FXML public void handleCameraLeft(ActionEvent event) { moveCamera(1, 0, 0); }
+    @FXML public void handleCameraRight(ActionEvent event) { moveCamera(-1, 0, 0); }
+    @FXML public void handleCameraUp(ActionEvent event) { moveCamera(0, 1, 0); }
+    @FXML public void handleCameraDown(ActionEvent event) { moveCamera(0, -1, 0); }
+
+    private void showError(String title, String message) {
+        Alert alert = new Alert(Alert.AlertType.ERROR);
+        alert.initOwner(canvas.getScene().getWindow());
+        alert.setTitle(title);
+        alert.setHeaderText(title);
+        alert.setContentText(message == null ? "Unknown error" : message);
+        alert.showAndWait();
     }
 }
