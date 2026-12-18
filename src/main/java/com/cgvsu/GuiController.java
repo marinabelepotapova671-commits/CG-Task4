@@ -33,6 +33,7 @@ import javax.vecmath.Vector3f;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 
 public class GuiController {
@@ -115,24 +116,28 @@ public class GuiController {
         }
 
         try {
-            Model loaded = ObjReader.read(Files.readString(file.toPath()));
-            PreparedMesh prepared = meshPreparer.prepare(loaded);
-            if (prepared.model().polygons.isEmpty()) {
-                throw new IllegalArgumentException("The model has no polygons");
-            }
-            float aspect = (float) (Math.max(1, canvas.getWidth()) / Math.max(1, canvas.getHeight()));
-            Camera framed = cameraFramer.frame(loaded, aspect);
-            mesh = loaded;
-            preparedMesh = prepared;
-            cameras.replaceActive(framed);
-            if (!preparedMesh.hasTextureCoordinates()) {
-                textureItem.setSelected(false);
-            }
-            textureItem.setDisable(texture == null || !preparedMesh.hasTextureCoordinates());
-            requestRender();
+            loadModel(file.toPath());
         } catch (IOException | RuntimeException e) {
             showError("Cannot load model", e.getMessage());
         }
+    }
+
+    void loadModel(Path path) throws IOException {
+        Model loaded = ObjReader.read(Files.readString(path));
+        PreparedMesh prepared = meshPreparer.prepare(loaded);
+        if (prepared.model().polygons.isEmpty()) {
+            throw new IllegalArgumentException("The model has no polygons");
+        }
+        float aspect = (float) (Math.max(1, canvas.getWidth()) / Math.max(1, canvas.getHeight()));
+        Camera framed = cameraFramer.frame(loaded, aspect);
+        mesh = loaded;
+        preparedMesh = prepared;
+        cameras.replaceActive(framed);
+        if (!preparedMesh.hasTextureCoordinates()) {
+            textureItem.setSelected(false);
+        }
+        textureItem.setDisable(texture == null || !preparedMesh.hasTextureCoordinates());
+        requestRender();
     }
 
     @FXML
@@ -150,13 +155,20 @@ public class GuiController {
             return;
         }
         try {
-            texture = textureLoader.load(file.toPath());
-            textureItem.setDisable(false);
-            textureItem.setSelected(true);
-            requestRender();
+            loadTexture(file.toPath());
         } catch (IOException | RuntimeException e) {
             showError("Cannot load texture", e.getMessage());
         }
+    }
+
+    void loadTexture(Path path) throws IOException {
+        if (preparedMesh == null || !preparedMesh.hasTextureCoordinates()) {
+            throw new IllegalStateException("Load a model with UV coordinates first.");
+        }
+        texture = textureLoader.load(path);
+        textureItem.setDisable(false);
+        textureItem.setSelected(true);
+        requestRender();
     }
 
     @FXML
@@ -221,6 +233,7 @@ public class GuiController {
             item.setSelected(index == cameras.activeIndex());
             item.setOnAction(event -> {
                 cameras.select(index);
+                item.setSelected(true);
                 requestRender();
             });
             activeCameraMenu.getItems().add(item);
