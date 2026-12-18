@@ -19,6 +19,10 @@ public class Camera {
         this.farPlane = farPlane;
     }
 
+    public Camera copy() {
+        return new Camera(new Vector3f(position), new Vector3f(target), fov, aspectRatio, nearPlane, farPlane);
+    }
+
     public void setPosition(final Vector3f position) {
         this.position = position;
     }

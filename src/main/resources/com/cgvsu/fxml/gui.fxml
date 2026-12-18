@@ -3,12 +3,13 @@
 <?import javafx.scene.control.MenuBar?>
 <?import javafx.scene.control.Menu?>
 <?import javafx.scene.control.MenuItem?>
+<?import javafx.scene.control.CheckMenuItem?>
 <?import javafx.scene.input.KeyCodeCombination?>
 <?import javafx.scene.layout.AnchorPane?>
 <?import javafx.scene.canvas.Canvas?>
 
 <AnchorPane fx:id="anchorPane" xmlns:fx="http://javafx.com/fxml" fx:controller="com.cgvsu.GuiController">
-    <MenuBar>
+    <MenuBar AnchorPane.topAnchor="0.0" AnchorPane.leftAnchor="0.0" AnchorPane.rightAnchor="0.0">
         <Menu mnemonicParsing="false" text="File">
             <MenuItem mnemonicParsing="false" onAction="#onOpenModelMenuItemClick" text="Load Model">
             <accelerator>
@@ -16,7 +17,19 @@
             </accelerator>
             </MenuItem>
         </Menu>
+        <Menu mnemonicParsing="false" text="Rendering">
+            <MenuItem text="Model color..." onAction="#onChooseColor"/>
+            <MenuItem text="Load texture..." onAction="#onLoadTexture"/>
+            <MenuItem text="Remove texture" onAction="#onRemoveTexture"/>
+            <CheckMenuItem fx:id="wireframeItem" text="Draw polygon mesh" onAction="#onRenderOptionsChanged"/>
+            <CheckMenuItem fx:id="textureItem" text="Use texture" onAction="#onRenderOptionsChanged"/>
+            <CheckMenuItem fx:id="lightingItem" text="Use lighting" onAction="#onRenderOptionsChanged"/>
+        </Menu>
         <Menu mnemonicParsing="false" text="Camera Options">
+            <Menu fx:id="activeCameraMenu" text="Active camera"/>
+            <MenuItem text="Add camera" onAction="#onAddCamera"/>
+            <MenuItem fx:id="deleteCameraItem" text="Delete active camera" onAction="#onDeleteCamera"/>
+            <MenuItem text="Frame model" onAction="#onFrameModel"/>
             <MenuItem mnemonicParsing="false" onAction="#handleCameraForward" text="Forward">
                 <accelerator>
                     <KeyCodeCombination alt="UP" control="UP" meta="UP" shift="UP" shortcut="UP" code="UP"/>

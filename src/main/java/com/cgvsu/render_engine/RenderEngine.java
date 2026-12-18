@@ -1,58 +1,64 @@
 package com.cgvsu.render_engine;
 
-import java.util.ArrayList;
-
-import com.cgvsu.math.Vector3f;
-import javafx.scene.canvas.GraphicsContext;
-import javax.vecmath.*;
 import com.cgvsu.model.Model;
-import static com.cgvsu.render_engine.GraphicConveyor.*;
+import com.cgvsu.render_engine.mesh.MeshPreparer;
+import com.cgvsu.render_engine.raster.DrawCall;
+import com.cgvsu.render_engine.raster.FrameBuffer;
+import com.cgvsu.render_engine.raster.Light;
+import com.cgvsu.render_engine.raster.RenderOptions;
+import com.cgvsu.render_engine.raster.SoftwareRenderer;
+import javafx.scene.canvas.GraphicsContext;
+import javafx.scene.image.PixelFormat;
+import javafx.scene.image.WritableImage;
+import javax.vecmath.Vector3f;
 
-public class RenderEngine {
+import java.util.ArrayList;
+import java.util.List;
 
-    public static void render(
-            final GraphicsContext graphicsContext,
-            final Camera camera,
-            final Model mesh,
-            final int width,
-            final int height)
-    {
-        Matrix4f modelMatrix = rotateScaleTranslate();
-        Matrix4f viewMatrix = camera.getViewMatrix();
-        Matrix4f projectionMatrix = camera.getProjectionMatrix();
+public final class RenderEngine {
+    private final SoftwareRenderer renderer = new SoftwareRenderer();
+    private FrameBuffer frame;
+    private WritableImage image;
+    private int[] pixels;
 
-        Matrix4f modelViewProjectionMatrix = new Matrix4f(modelMatrix);
-        modelViewProjectionMatrix.mul(viewMatrix);
-        modelViewProjectionMatrix.mul(projectionMatrix);
-
-        final int nPolygons = mesh.polygons.size();
-        for (int polygonInd = 0; polygonInd < nPolygons; ++polygonInd) {
-            final int nVerticesInPolygon = mesh.polygons.get(polygonInd).getVertexIndices().size();
-
-            ArrayList<Point2f> resultPoints = new ArrayList<>();
-            for (int vertexInPolygonInd = 0; vertexInPolygonInd < nVerticesInPolygon; ++vertexInPolygonInd) {
-                Vector3f vertex = mesh.vertices.get(mesh.polygons.get(polygonInd).getVertexIndices().get(vertexInPolygonInd));
-
-                javax.vecmath.Vector3f vertexVecmath = new javax.vecmath.Vector3f(vertex.x, vertex.y, vertex.z);
-
-                Point2f resultPoint = vertexToPoint(multiplyMatrix4ByVector3(modelViewProjectionMatrix, vertexVecmath), width, height);
-                resultPoints.add(resultPoint);
-            }
-
-            for (int vertexInPolygonInd = 1; vertexInPolygonInd < nVerticesInPolygon; ++vertexInPolygonInd) {
-                graphicsContext.strokeLine(
-                        resultPoints.get(vertexInPolygonInd - 1).x,
-                        resultPoints.get(vertexInPolygonInd - 1).y,
-                        resultPoints.get(vertexInPolygonInd).x,
-                        resultPoints.get(vertexInPolygonInd).y);
-            }
-
-            if (nVerticesInPolygon > 0)
-                graphicsContext.strokeLine(
-                        resultPoints.get(nVerticesInPolygon - 1).x,
-                        resultPoints.get(nVerticesInPolygon - 1).y,
-                        resultPoints.get(0).x,
-                        resultPoints.get(0).y);
+    public void renderScene(GraphicsContext graphics, Camera camera, List<SceneObject> objects, int width, int height) {
+        if (width <= 0 || height <= 0) {
+            return;
         }
+        if (frame == null || frame.width() != width || frame.height() != height) {
+            frame = new FrameBuffer(width, height);
+            image = new WritableImage(width, height);
+            pixels = new int[Math.multiplyExact(width, height)];
+        }
+
+        camera.setAspectRatio((float) width / height);
+        Light light = headlight(camera);
+        List<DrawCall> calls = new ArrayList<>();
+        for (SceneObject object : objects) {
+            calls.add(new DrawCall(object.mesh(), new ProjectionAdapter(camera, object.modelMatrix()),
+                    object.options(), object.texture(), light));
+        }
+        renderer.render(frame, calls);
+        frame.copyPixelsTo(pixels);
+        image.getPixelWriter().setPixels(0, 0, width, height, PixelFormat.getIntArgbInstance(), pixels, 0, width);
+        graphics.drawImage(image, 0, 0);
+    }
+
+    private Light headlight(Camera camera) {
+        Vector3f position = camera.getPosition();
+        Vector3f target = camera.getTarget();
+        double x = (double) position.x - target.x;
+        double y = (double) position.y - target.y;
+        double z = (double) position.z - target.z;
+        if (x == 0 && y == 0 && z == 0) {
+            z = 1;
+        }
+        return new Light(x, y, z, 0.25);
+    }
+
+    public static void render(GraphicsContext graphics, Camera camera, Model mesh, int width, int height) {
+        SceneObject object = new SceneObject(new MeshPreparer().prepare(mesh),
+                GraphicConveyor.rotateScaleTranslate(), RenderOptions.defaults(), null);
+        new RenderEngine().renderScene(graphics, camera, List.of(object), width, height);
     }
 }
