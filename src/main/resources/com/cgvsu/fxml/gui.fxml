@@ -1,22 +1,47 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<?import javafx.scene.control.MenuBar?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.HBox?>
 <?import javafx.scene.control.Menu?>
 <?import javafx.scene.control.MenuItem?>
+<?import javafx.scene.control.CheckMenuItem?>
 <?import javafx.scene.input.KeyCodeCombination?>
 <?import javafx.scene.layout.AnchorPane?>
 <?import javafx.scene.canvas.Canvas?>
 
 <AnchorPane fx:id="anchorPane" xmlns:fx="http://javafx.com/fxml" fx:controller="com.cgvsu.GuiController">
-    <MenuBar>
+    <Canvas fx:id="canvas" width="900" height="570" AnchorPane.topAnchor="80.0"/>
+    <Label fx:id="hint" mouseTransparent="true" alignment="CENTER" AnchorPane.leftAnchor="0" AnchorPane.rightAnchor="0" AnchorPane.topAnchor="205" text="Откройте OBJ-модель   ·   Ctrl + O" style="-fx-font-size: 19px; -fx-text-fill: #475569;"/>
+    <HBox alignment="CENTER_LEFT" spacing="12" AnchorPane.topAnchor="28" AnchorPane.leftAnchor="0" AnchorPane.rightAnchor="0" prefHeight="52" style="-fx-background-color: #1c3048; -fx-padding: 10 16;">
+        <Button text="+ OBJ" onAction="#onOpenModelMenuItemClick" style="-fx-background-color:#86e2cf;-fx-font-weight:bold;"/>
+        <ComboBox fx:id="models" prefWidth="206" promptText="Активная модель"/>
+        <Button text="Изменить" onAction="#transformModel"/>
+        <Button text="Вся сцена" onAction="#onFrameModel"/>
+        <Label fx:id="stats" text="Нет модели" style="-fx-text-fill:white;"/>
+    </HBox>
+    <MenuBar AnchorPane.topAnchor="0.0" AnchorPane.leftAnchor="0.0" AnchorPane.rightAnchor="0.0">
         <Menu mnemonicParsing="false" text="File">
             <MenuItem mnemonicParsing="false" onAction="#onOpenModelMenuItemClick" text="Load Model">
             <accelerator>
-                <KeyCodeCombination alt="UP" control="DOWN" meta="UP" shift="UP" shortcut="UP" code="F"/>
+                <KeyCodeCombination alt="UP" control="DOWN" meta="UP" shift="UP" shortcut="UP" code="O"/>
             </accelerator>
             </MenuItem>
+            <MenuItem text="Сохранить OBJ без преобразований..." onAction="#saveLocal" accelerator="Shortcut+S"/>
+            <MenuItem text="Сохранить OBJ с преобразованиями..." onAction="#saveWorld" accelerator="Shortcut+Shift+S"/>
+        </Menu>
+        <Menu mnemonicParsing="false" text="Rendering">
+            <MenuItem text="Model color..." onAction="#onChooseColor"/>
+            <MenuItem text="Load texture..." onAction="#onLoadTexture"/>
+            <MenuItem text="Remove texture" onAction="#onRemoveTexture"/>
+            <CheckMenuItem fx:id="wireframeItem" text="Draw polygon mesh" onAction="#onRenderOptionsChanged"/>
+            <CheckMenuItem fx:id="textureItem" text="Use texture" onAction="#onRenderOptionsChanged"/>
+            <CheckMenuItem fx:id="lightingItem" text="Use lighting" onAction="#onRenderOptionsChanged"/>
         </Menu>
         <Menu mnemonicParsing="false" text="Camera Options">
+            <Menu fx:id="activeCameraMenu" text="Active camera"/>
+            <MenuItem text="Add camera" onAction="#onAddCamera"/>
+            <MenuItem fx:id="deleteCameraItem" text="Delete active camera" onAction="#onDeleteCamera"/>
+            <MenuItem text="Frame model" onAction="#onFrameModel"/>
             <MenuItem mnemonicParsing="false" onAction="#handleCameraForward" text="Forward">
                 <accelerator>
                     <KeyCodeCombination alt="UP" control="UP" meta="UP" shift="UP" shortcut="UP" code="UP"/>
@@ -48,7 +73,14 @@
                 </accelerator>
             </MenuItem>
         </Menu>
+        <Menu text="Model">
+            <MenuItem text="Показать выбранную" onAction="#frameSelected"/>
+            <MenuItem text="Удалить вершину..." onAction="#removeVertex"/>
+            <MenuItem text="Удалить грань..." onAction="#removeFace"/>
+            <MenuItem text="Убрать модель со сцены" onAction="#removeModel"/>
+            <MenuItem text="Transform..." onAction="#transformModel" accelerator="Shortcut+T"/>
+            <MenuItem text="Reset transform" onAction="#resetTransform"/>
+        </Menu>
     </MenuBar>
 
-    <Canvas fx:id="canvas" width="1600" height="870" AnchorPane.topAnchor="30.0"/>
 </AnchorPane>

@@ -1,6 +1,7 @@
 package com.cgvsu.render_engine;
-import javax.vecmath.Vector3f;
-import javax.vecmath.Matrix4f;
+
+import com.cgvsu.math.Matrix4f;
+import com.cgvsu.math.Vector3f;
 
 public class Camera {
 
@@ -17,6 +18,16 @@ public class Camera {
         this.aspectRatio = aspectRatio;
         this.nearPlane = nearPlane;
         this.farPlane = farPlane;
+    }
+
+    public Camera copy() {
+        return new Camera(
+                new Vector3f(position),
+                new Vector3f(target),
+                fov,
+                aspectRatio,
+                nearPlane,
+                farPlane);
     }
 
     public void setPosition(final Vector3f position) {
@@ -44,7 +55,7 @@ public class Camera {
     }
 
     public void moveTarget(final Vector3f translation) {
-        this.target.add(target);
+        this.target.add(translation);
     }
 
     Matrix4f getViewMatrix() {
@@ -61,4 +72,12 @@ public class Camera {
     private float aspectRatio;
     private float nearPlane;
     private float farPlane;
+
+    public float near() {
+        return nearPlane;
+    }
+
+    public float far() {
+        return farPlane;
+    }
 }
