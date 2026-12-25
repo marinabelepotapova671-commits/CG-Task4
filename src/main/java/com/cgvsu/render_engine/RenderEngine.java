@@ -1,5 +1,6 @@
 package com.cgvsu.render_engine;
 
+import com.cgvsu.math.Vector3f;
 import com.cgvsu.model.Model;
 import com.cgvsu.render_engine.mesh.MeshPreparer;
 import com.cgvsu.render_engine.raster.DrawCall;
@@ -7,10 +8,10 @@ import com.cgvsu.render_engine.raster.FrameBuffer;
 import com.cgvsu.render_engine.raster.Light;
 import com.cgvsu.render_engine.raster.RenderOptions;
 import com.cgvsu.render_engine.raster.SoftwareRenderer;
+
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.image.PixelFormat;
 import javafx.scene.image.WritableImage;
-import javax.vecmath.Vector3f;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -21,7 +22,12 @@ public final class RenderEngine {
     private WritableImage image;
     private int[] pixels;
 
-    public void renderScene(GraphicsContext graphics, Camera camera, List<SceneObject> objects, int width, int height) {
+    public void renderScene(
+            GraphicsContext graphics,
+            Camera camera,
+            List<SceneObject> objects,
+            int width,
+            int height) {
         if (width <= 0 || height <= 0) {
             return;
         }
@@ -35,12 +41,18 @@ public final class RenderEngine {
         Light light = headlight(camera);
         List<DrawCall> calls = new ArrayList<>();
         for (SceneObject object : objects) {
-            calls.add(new DrawCall(object.mesh(), new ProjectionAdapter(camera, object.modelMatrix()),
-                    object.options(), object.texture(), light));
+            calls.add(
+                    new DrawCall(
+                            object.mesh(),
+                            new ProjectionAdapter(camera, object.modelMatrix()),
+                            object.options(),
+                            object.texture(),
+                            light));
         }
         renderer.render(frame, calls);
         frame.copyPixelsTo(pixels);
-        image.getPixelWriter().setPixels(0, 0, width, height, PixelFormat.getIntArgbInstance(), pixels, 0, width);
+        image.getPixelWriter()
+                .setPixels(0, 0, width, height, PixelFormat.getIntArgbInstance(), pixels, 0, width);
         graphics.drawImage(image, 0, 0);
     }
 
@@ -56,9 +68,14 @@ public final class RenderEngine {
         return new Light(x, y, z, 0.25);
     }
 
-    public static void render(GraphicsContext graphics, Camera camera, Model mesh, int width, int height) {
-        SceneObject object = new SceneObject(new MeshPreparer().prepare(mesh),
-                GraphicConveyor.rotateScaleTranslate(), RenderOptions.defaults(), null);
+    public static void render(
+            GraphicsContext graphics, Camera camera, Model mesh, int width, int height) {
+        SceneObject object =
+                new SceneObject(
+                        new MeshPreparer().prepare(mesh),
+                        GraphicConveyor.rotateScaleTranslate(),
+                        RenderOptions.defaults(),
+                        null);
         new RenderEngine().renderScene(graphics, camera, List.of(object), width, height);
     }
 }

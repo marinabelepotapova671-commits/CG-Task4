@@ -1,11 +1,13 @@
 package com.cgvsu;
 
+import com.cgvsu.math.Transform;
+import com.cgvsu.math.Vector3f;
 import com.cgvsu.model.Model;
 import com.cgvsu.objreader.ObjReader;
 import com.cgvsu.render_engine.Camera;
+import com.cgvsu.render_engine.CameraControls;
 import com.cgvsu.render_engine.CameraFramer;
 import com.cgvsu.render_engine.CameraManager;
-import com.cgvsu.render_engine.GraphicConveyor;
 import com.cgvsu.render_engine.RenderEngine;
 import com.cgvsu.render_engine.SceneObject;
 import com.cgvsu.render_engine.TextureLoader;
@@ -13,6 +15,7 @@ import com.cgvsu.render_engine.mesh.MeshPreparer;
 import com.cgvsu.render_engine.mesh.PreparedMesh;
 import com.cgvsu.render_engine.raster.RenderOptions;
 import com.cgvsu.render_engine.raster.Texture;
+
 import javafx.application.Platform;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
@@ -29,7 +32,7 @@ import javafx.scene.control.ToggleGroup;
 import javafx.scene.layout.AnchorPane;
 import javafx.scene.paint.Color;
 import javafx.stage.FileChooser;
-import javax.vecmath.Vector3f;
+
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -49,8 +52,28 @@ public class GuiController {
     private final MeshPreparer meshPreparer = new MeshPreparer();
     private final TextureLoader textureLoader = new TextureLoader();
     private final CameraFramer cameraFramer = new CameraFramer();
-    private final CameraManager cameras = new CameraManager(new Camera(
-            new Vector3f(0, 0, 6), new Vector3f(0, 0, 0), 1.0F, 1, 0.05F, 1000));
+    private final CameraManager cameras =
+            new CameraManager(
+                    new Camera(new Vector3f(0, 0, 6), new Vector3f(0, 0, 0), 1.0F, 1, 0.05F, 1000));
+    private Transform transform = Transform.IDENTITY;
+
+    @FXML
+    private void transformModel() {
+        if (mesh != null)
+            TransformDialog.show(canvas.getScene().getWindow(), transform)
+                    .ifPresent(
+                            value -> {
+                                transform = value;
+                                requestRender();
+                            });
+    }
+
+    @FXML
+    private void resetTransform() {
+        transform = Transform.IDENTITY;
+        requestRender();
+    }
+
     private Model mesh;
     private PreparedMesh preparedMesh;
     private Texture texture;
@@ -59,6 +82,7 @@ public class GuiController {
 
     @FXML
     private void initialize() {
+        new CameraControls().bind(canvas, cameras, this::requestRender);
         anchorPane.widthProperty().addListener((observable, oldValue, newValue) -> resizeCanvas());
         anchorPane.heightProperty().addListener((observable, oldValue, newValue) -> resizeCanvas());
         textureItem.setDisable(true);
@@ -75,10 +99,11 @@ public class GuiController {
     public void requestRender() {
         if (!renderPending) {
             renderPending = true;
-            Platform.runLater(() -> {
-                renderPending = false;
-                render();
-            });
+            Platform.runLater(
+                    () -> {
+                        renderPending = false;
+                        render();
+                    });
         }
     }
 
@@ -94,22 +119,30 @@ public class GuiController {
             return;
         }
 
-        RenderOptions options = new RenderOptions(wireframeItem.isSelected(), textureItem.isSelected(),
-                lightingItem.isSelected(), toArgb(modelColor));
-        SceneObject object = new SceneObject(preparedMesh, GraphicConveyor.rotateScaleTranslate(), options, texture);
-        renderEngine.renderScene(canvas.getGraphicsContext2D(), cameras.active(), List.of(object), width, height);
+        RenderOptions options =
+                new RenderOptions(
+                        wireframeItem.isSelected(),
+                        textureItem.isSelected(),
+                        lightingItem.isSelected(),
+                        toArgb(modelColor));
+        SceneObject object = new SceneObject(preparedMesh, transform.matrix(), options, texture);
+        renderEngine.renderScene(
+                canvas.getGraphicsContext2D(), cameras.active(), List.of(object), width, height);
     }
 
     private int toArgb(Color color) {
-        return 0xff000000 | ((int) Math.round(color.getRed() * 255) << 16)
-                | ((int) Math.round(color.getGreen() * 255) << 8) | (int) Math.round(color.getBlue() * 255);
+        return 0xff000000
+                | ((int) Math.round(color.getRed() * 255) << 16)
+                | ((int) Math.round(color.getGreen() * 255) << 8)
+                | (int) Math.round(color.getBlue() * 255);
     }
 
     @FXML
     private void onOpenModelMenuItemClick() {
         FileChooser chooser = new FileChooser();
         chooser.setTitle("Load Model");
-        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Model (*.obj)", "*.obj", "*.OBJ"));
+        chooser.getExtensionFilters()
+                .add(new FileChooser.ExtensionFilter("Model (*.obj)", "*.obj", "*.OBJ"));
         File file = chooser.showOpenDialog(canvas.getScene().getWindow());
         if (file == null) {
             return;
@@ -131,6 +164,7 @@ public class GuiController {
         float aspect = (float) (Math.max(1, canvas.getWidth()) / Math.max(1, canvas.getHeight()));
         Camera framed = cameraFramer.frame(loaded, aspect);
         mesh = loaded;
+        transform = Transform.IDENTITY;
         preparedMesh = prepared;
         cameras.replaceActive(framed);
         if (!preparedMesh.hasTextureCoordinates()) {
@@ -148,8 +182,11 @@ public class GuiController {
         }
         FileChooser chooser = new FileChooser();
         chooser.setTitle("Load Texture");
-        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter(
-                "Images", "*.png", "*.jpg", "*.jpeg", "*.bmp", "*.gif", "*.PNG", "*.JPG", "*.JPEG"));
+        chooser.getExtensionFilters()
+                .add(
+                        new FileChooser.ExtensionFilter(
+                                "Images", "*.png", "*.jpg", "*.jpeg", "*.bmp", "*.gif", "*.PNG",
+                                "*.JPG", "*.JPEG"));
         File file = chooser.showOpenDialog(canvas.getScene().getWindow());
         if (file == null) {
             return;
@@ -188,10 +225,12 @@ public class GuiController {
         dialog.getDialogPane().setContent(picker);
         dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
         dialog.setResultConverter(button -> button == ButtonType.OK ? picker.getValue() : null);
-        dialog.showAndWait().ifPresent(color -> {
-            modelColor = color;
-            requestRender();
-        });
+        dialog.showAndWait()
+                .ifPresent(
+                        color -> {
+                            modelColor = color;
+                            requestRender();
+                        });
     }
 
     @FXML
@@ -216,7 +255,8 @@ public class GuiController {
     @FXML
     private void onFrameModel() {
         if (mesh != null) {
-            float aspect = (float) (Math.max(1, canvas.getWidth()) / Math.max(1, canvas.getHeight()));
+            float aspect =
+                    (float) (Math.max(1, canvas.getWidth()) / Math.max(1, canvas.getHeight()));
             cameras.replaceActive(cameraFramer.frame(mesh, aspect));
             requestRender();
         }
@@ -231,43 +271,60 @@ public class GuiController {
             RadioMenuItem item = new RadioMenuItem(entries.get(i).name());
             item.setToggleGroup(group);
             item.setSelected(index == cameras.activeIndex());
-            item.setOnAction(event -> {
-                cameras.select(index);
-                item.setSelected(true);
-                requestRender();
-            });
+            item.setOnAction(
+                    event -> {
+                        cameras.select(index);
+                        item.setSelected(true);
+                        requestRender();
+                    });
             activeCameraMenu.getItems().add(item);
         }
         deleteCameraItem.setDisable(entries.size() <= 1);
         activeCameraMenu.setText("Active: " + entries.get(cameras.activeIndex()).name());
-        group.selectedToggleProperty().addListener((observable, previous, current) -> {
-            if (current instanceof RadioMenuItem item) {
-                activeCameraMenu.setText("Active: " + item.getText());
-            }
-        });
+        group.selectedToggleProperty()
+                .addListener(
+                        (observable, previous, current) -> {
+                            if (current instanceof RadioMenuItem item) {
+                                activeCameraMenu.setText("Active: " + item.getText());
+                            }
+                        });
     }
 
     private void moveCamera(float x, float y, float z) {
-        Camera camera = cameras.active();
-        Vector3f position = camera.getPosition();
-        Vector3f target = camera.getTarget();
-        double dx = (double) position.x - target.x, dy = (double) position.y - target.y;
-        double dz = (double) position.z - target.z;
-        float step = (float) (Math.sqrt(dx * dx + dy * dy + dz * dz) * 0.1);
-        Vector3f translation = new Vector3f(x * step, y * step, z * step);
-        if (position.x + translation.x == target.x && position.z + translation.z == target.z) {
-            return;
-        }
-        camera.movePosition(translation);
+        if (z != 0) CameraControls.zoom(cameras.active(), Math.exp(z * .1));
+        else CameraControls.orbit(cameras.active(), x * .1, y * .1);
         requestRender();
     }
 
-    @FXML public void handleCameraForward(ActionEvent event) { moveCamera(0, 0, -1); }
-    @FXML public void handleCameraBackward(ActionEvent event) { moveCamera(0, 0, 1); }
-    @FXML public void handleCameraLeft(ActionEvent event) { moveCamera(1, 0, 0); }
-    @FXML public void handleCameraRight(ActionEvent event) { moveCamera(-1, 0, 0); }
-    @FXML public void handleCameraUp(ActionEvent event) { moveCamera(0, 1, 0); }
-    @FXML public void handleCameraDown(ActionEvent event) { moveCamera(0, -1, 0); }
+    @FXML
+    public void handleCameraForward(ActionEvent event) {
+        moveCamera(0, 0, -1);
+    }
+
+    @FXML
+    public void handleCameraBackward(ActionEvent event) {
+        moveCamera(0, 0, 1);
+    }
+
+    @FXML
+    public void handleCameraLeft(ActionEvent event) {
+        moveCamera(1, 0, 0);
+    }
+
+    @FXML
+    public void handleCameraRight(ActionEvent event) {
+        moveCamera(-1, 0, 0);
+    }
+
+    @FXML
+    public void handleCameraUp(ActionEvent event) {
+        moveCamera(0, 1, 0);
+    }
+
+    @FXML
+    public void handleCameraDown(ActionEvent event) {
+        moveCamera(0, -1, 0);
+    }
 
     private void showError(String title, String message) {
         Alert alert = new Alert(Alert.AlertType.ERROR);

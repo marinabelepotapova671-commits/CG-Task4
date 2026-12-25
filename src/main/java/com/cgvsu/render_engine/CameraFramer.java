@@ -27,8 +27,11 @@ public final class CameraFramer {
         double horizontal = Math.atan(Math.tan(vertical) * Math.max(0.01, aspectRatio));
         double distance = radius * 1.15 / Math.sin(Math.min(vertical, horizontal));
         return new Camera(
-                new javax.vecmath.Vector3f((float) x, (float) y, (float) (z + distance)),
-                new javax.vecmath.Vector3f((float) x, (float) y, (float) z),
-                fov, aspectRatio, (float) (radius * 0.05), (float) (distance + radius * 100));
+                new com.cgvsu.math.Vector3f((float) x, (float) y, (float) (z + distance)),
+                new com.cgvsu.math.Vector3f((float) x, (float) y, (float) z),
+                fov,
+                aspectRatio,
+                (float) (radius * 0.05),
+                (float) (distance + radius * 100));
     }
 }

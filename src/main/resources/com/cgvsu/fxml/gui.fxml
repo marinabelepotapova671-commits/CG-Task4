@@ -61,6 +61,10 @@
                 </accelerator>
             </MenuItem>
         </Menu>
+        <Menu text="Model">
+            <MenuItem text="Transform..." onAction="#transformModel" accelerator="Shortcut+T"/>
+            <MenuItem text="Reset transform" onAction="#resetTransform"/>
+        </Menu>
     </MenuBar>
 
     <Canvas fx:id="canvas" width="1600" height="870" AnchorPane.topAnchor="30.0"/>
