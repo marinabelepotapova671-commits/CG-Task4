@@ -1,11 +1,14 @@
 package com.cgvsu.render_engine;
 
-import org.junit.jupiter.api.Test;
-import javax.vecmath.Vector3f;
 import static org.junit.jupiter.api.Assertions.*;
 
+import com.cgvsu.math.Vector3f;
+
+import org.junit.jupiter.api.Test;
+
 class CameraManagerTest {
-    private final Camera initial = new Camera(new Vector3f(0, 0, 6), new Vector3f(0, 0, 0), 1, 1, 0.1f, 100);
+    private final Camera initial =
+            new Camera(new Vector3f(0, 0, 6), new Vector3f(0, 0, 0), 1, 1, 0.1f, 100);
 
     @Test
     void newCameraIsIndependentAndCanBeSelected() {
