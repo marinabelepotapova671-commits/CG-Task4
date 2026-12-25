@@ -1,30 +1,33 @@
 package com.cgvsu.render_engine.mesh;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import com.cgvsu.math.Vector3f;
 import com.cgvsu.model.Model;
 import com.cgvsu.objreader.ObjReader;
+
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
-
-import static org.junit.jupiter.api.Assertions.*;
 
 class MeshPreparerTest {
     private final MeshPreparer preparer = new MeshPreparer();
 
     @Test
     void triangulatesQuadPreservingUvAndOriginalBoundary() {
-        Model source = ObjReader.read("""
-                v 0 0 0
-                v 1 0 0
-                v 1 1 0
-                v 0 1 0
-                vt 0 0
-                vt 1 0
-                vt 1 1
-                vt 0 1
-                f 1/4 2/3 3/2 4/1
-                """);
+        Model source =
+                ObjReader.read(
+                        """
+                        v 0 0 0
+                        v 1 0 0
+                        v 1 1 0
+                        v 0 1 0
+                        vt 0 0
+                        vt 1 0
+                        vt 1 1
+                        vt 0 1
+                        f 1/4 2/3 3/2 4/1
+                        """);
         PreparedMesh result = preparer.prepare(source);
         assertEquals(2, result.model().polygons.size());
         assertEquals(List.of(0, 1, 2), result.model().polygons.get(0).getVertexIndices());
@@ -40,13 +43,15 @@ class MeshPreparerTest {
 
     @Test
     void replacesExistingIncorrectNormals() {
-        Model source = ObjReader.read("""
-                v 0 0 0
-                v 1 0 0
-                v 0 1 0
-                vn 1 0 0
-                f 1//1 2//1 3//1
-                """);
+        Model source =
+                ObjReader.read(
+                        """
+                        v 0 0 0
+                        v 1 0 0
+                        v 0 1 0
+                        vn 1 0 0
+                        f 1//1 2//1 3//1
+                        """);
         Model result = preparer.prepare(source).model();
         assertEquals(3, result.normals.size());
         for (Vector3f n : result.normals) {
@@ -61,14 +66,18 @@ class MeshPreparerTest {
 
     @Test
     void averagesNormalsAtSharedVertexAndNormalizes() {
-        Model result = preparer.prepare(ObjReader.read("""
-                v 0 0 0
-                v 1 0 0
-                v 0 1 0
-                v 0 0 1
-                f 1 2 3
-                f 1 4 2
-                """)).model();
+        Model result =
+                preparer.prepare(
+                                ObjReader.read(
+                                        """
+                                        v 0 0 0
+                                        v 1 0 0
+                                        v 0 1 0
+                                        v 0 0 1
+                                        f 1 2 3
+                                        f 1 4 2
+                                        """))
+                        .model();
         Vector3f n = result.normals.get(0);
         assertEquals(0, n.x, 1e-6);
         assertEquals(1 / Math.sqrt(2), n.y, 1e-6);
@@ -78,25 +87,33 @@ class MeshPreparerTest {
 
     @Test
     void reversedWindingReversesNormals() {
-        Model result = preparer.prepare(ObjReader.read("""
-                v 0 0 0
-                v 1 0 0
-                v 0 1 0
-                f 3 2 1
-                """)).model();
+        Model result =
+                preparer.prepare(
+                                ObjReader.read(
+                                        """
+                                        v 0 0 0
+                                        v 1 0 0
+                                        v 0 1 0
+                                        f 3 2 1
+                                        """))
+                        .model();
         assertEquals(-1, result.normals.get(0).z, 1e-6);
     }
 
     @Test
     void triangulatesConcavePolygonWithoutExteriorTriangles() {
-        Model result = preparer.prepare(ObjReader.read("""
-                v 0 0 0
-                v 2 0 0
-                v 2 2 0
-                v 1 1 0
-                v 0 2 0
-                f 1 2 3 4 5
-                """)).model();
+        Model result =
+                preparer.prepare(
+                                ObjReader.read(
+                                        """
+                                        v 0 0 0
+                                        v 2 0 0
+                                        v 2 2 0
+                                        v 1 1 0
+                                        v 0 2 0
+                                        f 1 2 3 4 5
+                                        """))
+                        .model();
         assertEquals(3, result.polygons.size());
         double area = 0;
         for (var triangle : result.polygons) {
@@ -113,13 +130,17 @@ class MeshPreparerTest {
 
     @Test
     void degenerateAndUnusedVerticesHaveFiniteZeroNormals() {
-        Model result = preparer.prepare(ObjReader.read("""
-                v 0 0 0
-                v 1 0 0
-                v 2 0 0
-                v 0 1 0
-                f 1 2 3
-                """)).model();
+        Model result =
+                preparer.prepare(
+                                ObjReader.read(
+                                        """
+                                        v 0 0 0
+                                        v 1 0 0
+                                        v 2 0 0
+                                        v 0 1 0
+                                        f 1 2 3
+                                        """))
+                        .model();
         for (Vector3f normal : result.normals) {
             assertEquals(0, normal.x);
             assertEquals(0, normal.y);
@@ -130,24 +151,30 @@ class MeshPreparerTest {
 
     @Test
     void rejectsInvalidVertexIndex() {
-        Model source = ObjReader.read("""
-                v 0 0 0
-                v 1 0 0
-                v 0 1 0
-                f 1 2 4
-                """);
+        Model source =
+                ObjReader.read(
+                        """
+                        v 0 0 0
+                        v 1 0 0
+                        v 0 1 0
+                        f 1 2 3
+                        """);
+        source.polygons.get(0).getVertexIndices().set(2, 3);
         assertThrows(IllegalArgumentException.class, () -> preparer.prepare(source));
     }
 
     @Test
     void rejectsInvalidTextureIndex() {
-        Model source = ObjReader.read("""
-                v 0 0 0
-                v 1 0 0
-                v 0 1 0
-                vt 0 0
-                f 1/1 2/1 3/2
-                """);
+        Model source =
+                ObjReader.read(
+                        """
+                        v 0 0 0
+                        v 1 0 0
+                        v 0 1 0
+                        vt 0 0
+                        f 1/1 2/1 3/1
+                        """);
+        source.polygons.get(0).getTextureVertexIndices().set(2, 1);
         assertThrows(IllegalArgumentException.class, () -> preparer.prepare(source));
     }
 }
